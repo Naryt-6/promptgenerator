@@ -1,0 +1,347 @@
+{
+  "_comment": "Shared parity fixtures. Expected values come from the C# engine (source of truth); the C# and Dart test suites both assert them. Regenerate with: PF_WRITE_FIXTURES=1 dotnet test --filter SharedFixtures",
+  "cases": [
+    {
+      "prompt": "Write some stuff",
+      "expected": {
+        "ruleIds": [
+          "PF001",
+          "PF002",
+          "PF002",
+          "PF004",
+          "PF005",
+          "PF008"
+        ],
+        "clarityScore": 58,
+        "wordCount": 3,
+        "detectedModality": "text",
+        "questionDimensions": [
+          "role",
+          "context",
+          "inputs",
+          "constraints",
+          "outputFormat",
+          "successCriteria"
+        ],
+        "rubricScore": 21,
+        "confidence": 16
+      }
+    },
+    {
+      "prompt": "Rewrite this so it sounds better and more professional",
+      "expected": {
+        "ruleIds": [
+          "PF006",
+          "PF003",
+          "PF003",
+          "PF004",
+          "PF005",
+          "PF008"
+        ],
+        "clarityScore": 58,
+        "wordCount": 9,
+        "detectedModality": "text",
+        "questionDimensions": [
+          "role",
+          "context",
+          "inputs",
+          "constraints",
+          "outputFormat",
+          "successCriteria"
+        ],
+        "rubricScore": 21,
+        "confidence": 16
+      }
+    },
+    {
+      "prompt": "You are a senior technical writer. Write a 300-word product announcement for developers in Markdown with three sections. Must mention offline mode; avoid marketing superlatives. Success means a reader can install the app in under five minutes.",
+      "expected": {
+        "ruleIds": [],
+        "clarityScore": 100,
+        "wordCount": 37,
+        "detectedModality": "text",
+        "questionDimensions": [
+          "inputs"
+        ],
+        "rubricScore": 89,
+        "confidence": 89
+      }
+    },
+    {
+      "prompt": "Create a photorealistic image of a lighthouse at dusk, 16:9, cinematic lighting",
+      "expected": {
+        "ruleIds": [
+          "PF004",
+          "PF005",
+          "PF008"
+        ],
+        "clarityScore": 87,
+        "wordCount": 13,
+        "detectedModality": "image",
+        "questionDimensions": [
+          "role",
+          "context",
+          "inputs",
+          "constraints",
+          "outputFormat",
+          "successCriteria"
+        ],
+        "rubricScore": 25,
+        "confidence": 25
+      }
+    },
+    {
+      "prompt": "Generate a logo for my bakery",
+      "expected": {
+        "ruleIds": [
+          "PF001",
+          "PF004",
+          "PF005",
+          "PF008"
+        ],
+        "clarityScore": 72,
+        "wordCount": 6,
+        "detectedModality": "image",
+        "questionDimensions": [
+          "role",
+          "context",
+          "inputs",
+          "constraints",
+          "outputFormat",
+          "successCriteria",
+          "modalityParameters"
+        ],
+        "rubricScore": 20,
+        "confidence": 15
+      }
+    },
+    {
+      "prompt": "Explain the latest trends in AI. Keep it brief but detailed. Maybe add examples?",
+      "expected": {
+        "ruleIds": [
+          "PF010",
+          "PF011",
+          "PF004",
+          "PF009",
+          "PF005",
+          "PF008"
+        ],
+        "clarityScore": 62,
+        "wordCount": 14,
+        "detectedModality": "text",
+        "questionDimensions": [
+          "role",
+          "context",
+          "inputs",
+          "constraints",
+          "outputFormat",
+          "successCriteria"
+        ],
+        "rubricScore": 21,
+        "confidence": 16
+      }
+    },
+    {
+      "prompt": "Fix the bug in this Python function: [paste code here] TODO",
+      "expected": {
+        "ruleIds": [
+          "PF012",
+          "PF012",
+          "PF005",
+          "PF008"
+        ],
+        "clarityScore": 64,
+        "wordCount": 11,
+        "detectedModality": "code",
+        "questionDimensions": [
+          "role",
+          "context",
+          "inputs",
+          "constraints",
+          "outputFormat",
+          "successCriteria"
+        ],
+        "rubricScore": 21,
+        "confidence": 11
+      }
+    },
+    {
+      "prompt": "Summarise the following text:\nThe quarterly report shows revenue grew 12% while costs fell.",
+      "expected": {
+        "ruleIds": [
+          "PF004",
+          "PF005",
+          "PF008"
+        ],
+        "clarityScore": 87,
+        "wordCount": 14,
+        "detectedModality": "text",
+        "questionDimensions": [
+          "role",
+          "context",
+          "constraints",
+          "outputFormat",
+          "successCriteria"
+        ],
+        "rubricScore": 32,
+        "confidence": 32
+      }
+    },
+    {
+      "prompt": "Compose a 15-second jingle for a coffee brand, upbeat tempo",
+      "expected": {
+        "ruleIds": [
+          "PF004",
+          "PF008"
+        ],
+        "clarityScore": 90,
+        "wordCount": 10,
+        "detectedModality": "audio",
+        "questionDimensions": [
+          "role",
+          "inputs",
+          "constraints",
+          "outputFormat",
+          "successCriteria"
+        ],
+        "rubricScore": 35,
+        "confidence": 35
+      }
+    },
+    {
+      "prompt": "What is this? Why is it here? Who made it? When?",
+      "expected": {
+        "ruleIds": [
+          "PF004",
+          "PF005",
+          "PF007",
+          "PF008"
+        ],
+        "clarityScore": 84,
+        "wordCount": 11,
+        "detectedModality": "text",
+        "questionDimensions": [
+          "objective",
+          "role",
+          "context",
+          "inputs",
+          "constraints",
+          "outputFormat",
+          "successCriteria"
+        ],
+        "rubricScore": 0,
+        "confidence": 0
+      }
+    },
+    {
+      "prompt": "Draft an email to customers announcing the new pricing, a few paragraphs, etc.",
+      "expected": {
+        "ruleIds": [
+          "PF002",
+          "PF002",
+          "PF004",
+          "PF005",
+          "PF008"
+        ],
+        "clarityScore": 73,
+        "wordCount": 13,
+        "detectedModality": "text",
+        "questionDimensions": [
+          "role",
+          "context",
+          "inputs",
+          "constraints",
+          "successCriteria"
+        ],
+        "rubricScore": 37,
+        "confidence": 37
+      }
+    },
+    {
+      "prompt": "Make a short video clip about our team",
+      "expected": {
+        "ruleIds": [
+          "PF004",
+          "PF005",
+          "PF008"
+        ],
+        "clarityScore": 87,
+        "wordCount": 8,
+        "detectedModality": "video",
+        "questionDimensions": [
+          "role",
+          "context",
+          "inputs",
+          "constraints",
+          "outputFormat",
+          "successCriteria",
+          "modalityParameters"
+        ],
+        "rubricScore": 20,
+        "confidence": 20
+      }
+    },
+    {
+      "prompt": "Translate this into French",
+      "expected": {
+        "ruleIds": [
+          "PF006",
+          "PF001",
+          "PF004",
+          "PF005",
+          "PF008"
+        ],
+        "clarityScore": 57,
+        "wordCount": 4,
+        "detectedModality": "text",
+        "questionDimensions": [
+          "role",
+          "context",
+          "inputs",
+          "constraints",
+          "outputFormat",
+          "successCriteria"
+        ],
+        "rubricScore": 21,
+        "confidence": 11
+      }
+    },
+    {
+      "prompt": "List 5 bullet points comparing SQL and NoSQL databases for beginners, as a table",
+      "expected": {
+        "ruleIds": [],
+        "clarityScore": 100,
+        "wordCount": 14,
+        "detectedModality": "code",
+        "questionDimensions": [
+          "role",
+          "inputs",
+          "constraints",
+          "successCriteria"
+        ],
+        "rubricScore": 47,
+        "confidence": 47
+      }
+    },
+    {
+      "prompt": "",
+      "expected": {
+        "ruleIds": [],
+        "clarityScore": 100,
+        "wordCount": 0,
+        "detectedModality": "text",
+        "questionDimensions": [
+          "objective",
+          "role",
+          "context",
+          "inputs",
+          "constraints",
+          "outputFormat",
+          "successCriteria"
+        ],
+        "rubricScore": 0,
+        "confidence": 0
+      }
+    }
+  ]
+}

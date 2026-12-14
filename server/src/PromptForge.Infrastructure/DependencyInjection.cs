@@ -1,0 +1,133 @@
+using Google.Cloud.Firestore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+using PromptForge.Core.Abstractions;
+using PromptForge.Core.Offline;
+using PromptForge.Core.Persistence;
+using PromptForge.Core.Services;
+using PromptForge.Infrastructure.Gemini;
+using PromptForge.Infrastructure.Intelligence;
+using PromptForge.Infrastructure.Firestore;
+
+namespace PromptForge.Infrastructure;
+
+/// <summary>Firebase project settings (section <c>Firebase</c>). None of these values are secrets.</summary>
+public sealed class FirebaseOptions
+{
+    /// <summary>Configuration section name.</summary>
+    public const string SectionName = "Firebase";
+
+    /// <summary>Firebase / Google Cloud project id. Empty means Firebase is not configured.</summary>
+    public string? ProjectId { get; set; }
+
+    /// <summary>Use Firestore for persistence (otherwise sessions are kept in memory).</summary>
+    public bool UseFirestore { get; set; } = true;
+
+    /// <summary>Public web-app config used by the browser sign-in page (not secrets).</summary>
+    public string? WebApiKey { get; set; }
+
+    /// <summary>Firebase Auth domain; defaults to {projectId}.firebaseapp.com.</summary>
+    public string? AuthDomain { get; set; }
+
+    /// <summary>Firebase web app id, used by the browser sign-in page.</summary>
+    public string? AppId { get; set; }
+}
+
+/// <summary>
+/// Where sessions are stored when Firestore is not in use. With <see cref="FilePath"/> set, sessions are
+/// written to that folder on disk (survives restarts, works with no internet). Left empty, they are kept
+/// in memory and lost when the process stops, which suits tests and quick demos.
+/// </summary>
+public sealed class StorageOptions
+{
+    /// <summary>Configuration section name.</summary>
+    public const string SectionName = "Storage";
+
+    /// <summary>Folder for the file store. Relative paths are resolved against the working directory.</summary>
+    public string? FilePath { get; set; }
+}
+
+/// <summary>Describes which engine and store were selected at startup, for logging and the health endpoint.</summary>
+public sealed record PromptForgeRuntimeInfo(string Engine, string Store, bool FirebaseAuth);
+
+/// <summary>Registers PromptForge's services with the host.</summary>
+public static class DependencyInjection
+{
+    /// <summary>
+    /// Registers PromptForge services. With no Gemini key the rule-based engine is used; with no
+    /// Firebase project id sessions are stored on disk or in memory. Both fall-backs suit local development.
+    /// </summary>
+    public static IServiceCollection AddPromptForge(this IServiceCollection services, IConfiguration configuration)
+    {
+        services.Configure<GeminiOptions>(configuration.GetSection(GeminiOptions.SectionName));
+        services.Configure<FirebaseOptions>(configuration.GetSection(FirebaseOptions.SectionName));
+
+        var gemini = configuration.GetSection(GeminiOptions.SectionName).Get<GeminiOptions>() ?? new GeminiOptions();
+        var firebase = configuration.GetSection(FirebaseOptions.SectionName).Get<FirebaseOptions>() ?? new FirebaseOptions();
+
+        // GEMINI_API_KEY (environment variable or Secret Manager) is the usual way to supply the key.
+        var apiKey = string.IsNullOrWhiteSpace(gemini.ApiKey) ? configuration["GEMINI_API_KEY"] : gemini.ApiKey;
+
+        string engine;
+        services.AddSingleton<OfflinePromptIntelligence>();
+        if (string.IsNullOrWhiteSpace(apiKey))
+        {
+            services.AddSingleton<IPromptIntelligence>(sp => sp.GetRequiredService<OfflinePromptIntelligence>());
+            engine = "offline-heuristic";
+        }
+        else
+        {
+            services.PostConfigure<GeminiOptions>(o => o.ApiKey = apiKey);
+            services.AddHttpClient(GeminiPromptIntelligence.HttpClientName, c =>
+            {
+                // GeminiPromptIntelligence applies its own (configurable) timeout per call.
+                c.Timeout = Timeout.InfiniteTimeSpan;
+            });
+            services.AddSingleton<GeminiPromptIntelligence>();
+            if (gemini.FallBackToRuleBased)
+            {
+                services.AddSingleton<IPromptIntelligence>(sp => new FallbackPromptIntelligence(
+                    sp.GetRequiredService<GeminiPromptIntelligence>(),
+                    sp.GetRequiredService<OfflinePromptIntelligence>(),
+                    sp.GetRequiredService<ILogger<FallbackPromptIntelligence>>()));
+            }
+            else
+            {
+                services.AddSingleton<IPromptIntelligence>(sp => sp.GetRequiredService<GeminiPromptIntelligence>());
+            }
+
+            engine = gemini.Model;
+        }
+
+        var hasFirebase = !string.IsNullOrWhiteSpace(firebase.ProjectId);
+        string store;
+        if (hasFirebase && firebase.UseFirestore)
+        {
+            services.AddSingleton(_ => new FirestoreDbBuilder
+            {
+                ProjectId = firebase.ProjectId,
+                // Honour FIRESTORE_EMULATOR_HOST for local development with the Firebase emulator.
+                EmulatorDetection = Google.Api.Gax.EmulatorDetection.EmulatorOrProduction,
+            }.Build());
+            services.AddSingleton<ISessionRepository, FirestoreSessionRepository>();
+            store = "firestore";
+        }
+        else if (configuration.GetSection(StorageOptions.SectionName).Get<StorageOptions>()?.FilePath is { Length: > 0 } path)
+        {
+            services.AddSingleton<ISessionRepository>(new FileSessionRepository(path));
+            store = "file";
+        }
+        else
+        {
+            services.AddSingleton<ISessionRepository, InMemorySessionRepository>();
+            store = "in-memory";
+        }
+
+        services.AddSingleton(new PromptForgeRuntimeInfo(engine, store, hasFirebase));
+        services.AddSingleton(TimeProvider.System);
+        services.AddScoped<RefinementService>();
+        return services;
+    }
+}

@@ -1,0 +1,64 @@
+# Runs on every push to main and every pull request: builds and tests the server and the
+# mobile app, fails on vulnerable NuGet packages, and checks that the server container builds.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  server:
+    name: Server (.NET)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet restore
+      # Warnings (including missing XML docs on public members) are errors.
+      - run: dotnet build --no-restore -c Release
+      # Includes the shared engine fixtures that the Flutter tests also check.
+      - run: dotnet test --no-build -c Release --logger "console;verbosity=normal"
+      - name: Fail on vulnerable packages
+        run: |
+          dotnet list package --vulnerable --include-transitive 2>&1 | tee vulnerable.txt
+          ! grep -q "has the following vulnerable packages" vulnerable.txt
+
+  mobile:
+    name: Mobile (Flutter)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: dart format --output=none --set-exit-if-changed lib test
+      # Includes public_member_api_docs: every public member must be documented.
+      - run: flutter analyze
+      - run: flutter test
+
+  docker:
+    name: Server container builds
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: docker build -t promptforge-server ./server

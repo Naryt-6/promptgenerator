@@ -1,0 +1,17 @@
+rules_version = '2';
+
+// The PromptForge server writes sessions with service-account credentials, which bypass
+// these rules. Clients may only read their own sessions; all writes go through the API,
+// which enforces the refinement workflow.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{uid}/sessions/{sessionId} {
+      allow read: if request.auth != null && request.auth.uid == uid;
+      allow write: if false;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

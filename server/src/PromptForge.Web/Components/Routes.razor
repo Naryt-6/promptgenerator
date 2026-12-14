@@ -1,0 +1,19 @@
+@* Router: unauthenticated users are sent to /login; unknown paths get a not-found page. *@
+<Router AppAssembly="typeof(Program).Assembly">
+    <Found Context="routeData">
+        <AuthorizeRouteView RouteData="routeData" DefaultLayout="typeof(MainLayout)">
+            <NotAuthorized>
+                <RedirectToLogin />
+            </NotAuthorized>
+        </AuthorizeRouteView>
+        <FocusOnNavigate RouteData="routeData" Selector="h1" />
+    </Found>
+    <NotFound>
+        <LayoutView Layout="typeof(MainLayout)">
+            <div class="empty">
+                <h1>Page not found</h1>
+                <p><a href="/">Back to @Branding.Value.AppName</a></p>
+            </div>
+        </LayoutView>
+    </NotFound>
+</Router>

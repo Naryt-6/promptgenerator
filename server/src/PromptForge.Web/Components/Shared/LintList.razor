@@ -1,0 +1,21 @@
+@* Linter findings with severity colouring. *@
+@if (Findings.Count == 0)
+{
+    <p class="muted small">No issues detected yet.</p>
+}
+else
+{
+    <ul class="lint">
+        @foreach (var f in Findings)
+        {
+            <li class="sev-@f.Severity.ToString().ToLowerInvariant()">
+                <span class="code">@f.RuleId</span>
+                <span>@f.Message</span>
+            </li>
+        }
+    </ul>
+}
+
+@code {
+    [Parameter] public IReadOnlyList<LintFinding> Findings { get; set; } = [];
+}

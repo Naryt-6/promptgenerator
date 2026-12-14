@@ -1,0 +1,14 @@
+@* Coloured badge for a session status. *@
+<span class="pill status-@Status.ToString().ToLowerInvariant()">@Label</span>
+
+@code {
+    [Parameter, EditorRequired] public SessionStatus Status { get; set; }
+
+    private string Label => Status switch
+    {
+        SessionStatus.AwaitingClarification => "Needs clarification",
+        SessionStatus.ReadyToRewrite => "Ready to rewrite",
+        SessionStatus.Completed => "Rewritten",
+        _ => Status.ToString(),
+    };
+}

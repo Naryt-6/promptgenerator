@@ -1,0 +1,53 @@
+@page "/history"
+@attribute [Authorize]
+@rendermode InteractiveServer
+@* The signed-in user's sessions, newest first. The same list the mobile app shows. *@
+@inject RefinementService Service
+@using PromptForge.Core.Abstractions
+
+<PageTitle>History · @Branding.Value.AppName</PageTitle>
+
+<h1>History</h1>
+
+@if (items is null)
+{
+    <div class="empty"><span class="spinner"></span> Loading...</div>
+}
+else if (items.Count == 0)
+{
+    <div class="empty card">
+        <p>No prompts yet.</p>
+        <a class="btn primary" href="/">Refine your first prompt</a>
+    </div>
+}
+else
+{
+    <ul class="history-list">
+        @foreach (var s in items)
+        {
+            <li class="card row between">
+                <a href="/s/@s.Id" class="grow">
+                    <strong>@s.Title</strong>
+                    <span class="muted small">@s.UpdatedAt.ToLocalTime().ToString("g")</span>
+                </a>
+                <StatusBadge Status="s.Status" />
+                @if (s.Confidence is int c) { <span class="pill">@c%</span> }
+                <button class="btn ghost small" title="Delete" @onclick="() => DeleteAsync(s.Id)">Delete</button>
+            </li>
+        }
+    </ul>
+}
+
+@code {
+    [CascadingParameter] private Task<AuthenticationState> AuthState { get; set; } = default!;
+    private List<SessionSummary>? items;
+
+    protected override async Task OnInitializedAsync() =>
+        items = (await Service.ListAsync((await AuthState).User.GetUserId(), 100)).ToList();
+
+    private async Task DeleteAsync(string id)
+    {
+        await Service.DeleteAsync((await AuthState).User.GetUserId(), id);
+        items?.RemoveAll(s => s.Id == id);
+    }
+}

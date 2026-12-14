@@ -1,0 +1,16 @@
+@* Ring showing effective confidence and how it was computed. *@
+<div class="meter" title="Effective confidence is the lower of the model's confidence (@Report.ModelConfidence%) and the coverage rubric (@Report.RubricScore%), capped below the threshold while required questions are open.">
+    <svg viewBox="0 0 36 36" class="meter-ring @(Report.MeetsThreshold ? "ok" : "low")" aria-hidden="true">
+        <path class="track" d="M18 2.5 a 15.5 15.5 0 0 1 0 31 a 15.5 15.5 0 0 1 0 -31" />
+        <path class="value" stroke-dasharray="@Report.Effective, 100" d="M18 2.5 a 15.5 15.5 0 0 1 0 31 a 15.5 15.5 0 0 1 0 -31" />
+    </svg>
+    <div>
+        <div class="meter-value">@Report.Effective%</div>
+        <div class="muted small">confidence · threshold @Report.Threshold%</div>
+        <div class="muted small">model @Report.ModelConfidence% · coverage @Report.RubricScore%</div>
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public ConfidenceReport Report { get; set; } = new();
+}

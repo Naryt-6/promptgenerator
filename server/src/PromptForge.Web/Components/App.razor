@@ -1,0 +1,21 @@
+@* Root HTML document. Loads styles, the shared JS helpers and the Blazor runtime. No inline scripts (the CSP forbids them). *@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="@Branding.Value.AppName diagnoses and rewrites prompts for LLMs and generative media models." />
+    <base href="/" />
+    <link rel="stylesheet" href="@Assets["app.css"]" />
+    <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+    <HeadOutlet />
+</head>
+
+<body>
+    <Routes />
+    <script src="@Assets["js/app.js"]"></script>
+    <script src="_framework/blazor.web.js"></script>
+</body>
+
+</html>

@@ -1,0 +1,58 @@
+@page "/login"
+@attribute [AllowAnonymous]
+@* Sign-in page (static server rendering). Firebase sign-in runs in js/auth.js; the token is exchanged for an HttpOnly cookie. *@
+@inject Microsoft.Extensions.Options.IOptions<PromptForge.Infrastructure.FirebaseOptions> Firebase
+
+<PageTitle>Sign in · @Branding.Value.AppName</PageTitle>
+
+<section class="auth-card card">
+    <h1>Sign in</h1>
+
+    @if (string.IsNullOrWhiteSpace(Firebase.Value.ProjectId))
+    {
+        <p>Firebase is not configured, so the app is running in local developer mode and no sign-in is needed.</p>
+        <a class="btn primary" href="/">Continue</a>
+    }
+    else
+    {
+        <p class="muted">Your prompts and history are private to your account.</p>
+
+        <div id="auth"
+             data-api-key="@Firebase.Value.WebApiKey"
+             data-auth-domain="@(Firebase.Value.AuthDomain ?? $"{Firebase.Value.ProjectId}.firebaseapp.com")"
+             data-project-id="@Firebase.Value.ProjectId"
+             data-app-id="@Firebase.Value.AppId"
+             data-return-url="@SafeReturnUrl"
+             data-signed-out="@(SignedOut ? "true" : "false")">
+
+            <button class="btn primary wide" id="google">Continue with Google</button>
+
+            <div class="divider"><span>or</span></div>
+
+            <form id="email-form" class="stack">
+                <label>Email <input type="email" id="email" autocomplete="email" required /></label>
+                <label>Password <input type="password" id="password" autocomplete="current-password" minlength="6" required /></label>
+                <div class="row">
+                    <button class="btn" type="submit" id="email-signin">Sign in</button>
+                    <button class="btn ghost" type="button" id="email-signup">Create account</button>
+                </div>
+            </form>
+
+            <button class="btn ghost wide" id="guest">Continue as guest</button>
+            <p class="error" id="auth-error" role="alert" hidden></p>
+        </div>
+
+        <script type="module" src="js/auth.js"></script>
+    }
+</section>
+
+@code {
+    [SupplyParameterFromQuery] public string? ReturnUrl { get; set; }
+    [SupplyParameterFromQuery(Name = "signedOut")] public bool SignedOut { get; set; }
+
+    // Only allow local paths, so the login page cannot be used as an open redirect.
+    private string SafeReturnUrl =>
+        !string.IsNullOrEmpty(ReturnUrl) && ReturnUrl.StartsWith('/') && !ReturnUrl.StartsWith("//") && !ReturnUrl.StartsWith("/\\")
+            ? ReturnUrl
+            : "/";
+}

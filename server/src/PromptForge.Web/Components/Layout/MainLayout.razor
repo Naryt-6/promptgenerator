@@ -1,0 +1,63 @@
+@inherits LayoutComponentBase
+@inject PromptForge.Infrastructure.PromptForgeRuntimeInfo Runtime
+@inject IConfiguration Configuration
+@inject IWebHostEnvironment Environment
+@* Shared page frame: top bar with navigation and account menu, offline-engine banner, footer. *@
+
+<div class="shell">
+    <header class="topbar">
+        <a class="brand" href="/">
+            <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M4 4h10l6 6v10H4z" opacity=".25"/><path fill="currentColor" d="M7 9h7v2H7zm0 4h10v2H7zm0 4h6v2H7z"/></svg>
+            @Branding.Value.AppName
+        </a>
+        <nav>
+            <NavLink href="/" Match="NavLinkMatch.All">New prompt</NavLink>
+            <NavLink href="/history">History</NavLink>
+            @if (Configuration.GetValue("OpenApi:Enabled", Environment.IsDevelopment()))
+            {
+                <a href="/openapi/v1.json" target="_blank" rel="noopener">API</a>
+            }
+        </nav>
+        <AuthorizeView>
+            <Authorized>
+                <div class="account">
+                    <span class="muted">@context.User.DisplayName()</span>
+                    @if (Runtime.FirebaseAuth)
+                    {
+                        @* A real POST form (not a link) so a third-party page cannot sign the user out with an image tag. *@
+                        <form method="post" action="/auth/logout" data-enhance="false">
+                            <button class="btn ghost small" type="submit">Sign out</button>
+                        </form>
+                    }
+                </div>
+            </Authorized>
+        </AuthorizeView>
+    </header>
+
+    @if (Runtime.Engine == "offline-heuristic")
+    {
+        <div class="banner">
+            Rule-based mode: no Gemini API key is configured, so analysis uses the built-in rule-based engine. Set <code>GEMINI_API_KEY</code> for AI-quality results.
+        </div>
+    }
+    else
+    {
+        @* Prompts leave the server for Google's API, so say so on every page. *@
+        <div class="banner subtle">
+            Prompts are analysed by Google Gemini. On Gemini's free tier, Google may use what is sent to improve its products, so don't enter confidential information.
+        </div>
+    }
+
+    <main class="content">
+        @Body
+    </main>
+
+    <footer class="footer muted">
+        @Branding.Value.AppName by @Branding.Value.Developer · Engine: @Runtime.Engine · Store: @Runtime.Store
+    </footer>
+</div>
+
+<div id="blazor-error-ui" data-nosnippet>
+    Something went wrong. <a href="" class="reload">Reload</a>
+    <span class="dismiss">✕</span>
+</div>

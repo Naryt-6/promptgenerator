@@ -1,0 +1,309 @@
+@page "/s/{Id}"
+@attribute [Authorize]
+@rendermode InteractiveServer
+@* One session: understanding, clarifying questions, permission decisions, and the rewrite. *@
+@inject RefinementService Service
+
+<PageTitle>@(session?.Title ?? "Session") · @Branding.Value.AppName</PageTitle>
+
+@if (session is null)
+{
+    @if (notFound)
+    {
+        <div class="empty"><h1>Session not found</h1><p><a href="/history">Back to history</a></p></div>
+    }
+    else
+    {
+        <div class="empty"><span class="spinner"></span> Loading...</div>
+    }
+}
+else
+{
+    var round = session.CurrentRound!;
+    var analysis = round.Analysis;
+    var actions = SessionActions.For(session);
+
+    <header class="session-head">
+        <div>
+            <h1>@session.Title</h1>
+            <p class="muted small">
+                <StatusBadge Status="session.Status" />
+                @if (session.Options.StrictMode) { <span class="pill warn">Strict mode</span> }
+                <span class="pill">Round @round.Number</span>
+                <span class="pill">@Home.ModalityLabel(analysis.DetectedModality)</span>
+            </p>
+        </div>
+        <ConfidenceMeter Report="round.Confidence" />
+    </header>
+
+    @if (error is not null)
+    {
+        <div class="alert error" role="alert">
+            <strong>@error.Title</strong>
+            <p>@error.Message</p>
+            @if (error.Items.Count > 0)
+            {
+                <ul>@foreach (var item in error.Items) { <li>@item</li> }</ul>
+            }
+        </div>
+    }
+
+    <div class="grid-2 wide-left">
+        <div class="stack">
+            @if (session.Rewrite is { } rewrite)
+            {
+                <RewriteView Rewrite="rewrite" />
+            }
+            else
+            {
+                <section class="card">
+                    <h2>Understanding</h2>
+                    <p>@analysis.IntentSummary</p>
+                    @if (actions.Blocker is not null)
+                    {
+                        <p class="callout">@actions.Blocker</p>
+                    }
+                </section>
+
+                @if (actions.NeedsExternalSourceDecision)
+                {
+                    <section class="card accent">
+                        <h2>Permission to use external sources</h2>
+                        <p>@(analysis.ExternalInformationReason ?? "This prompt depends on up-to-date information.")</p>
+                        <p class="muted small">If you allow it, @Branding.Value.AppName searches the web for the specific facts the rewrite needs and lists its sources. If you decline, time-sensitive facts are flagged as unverified.</p>
+                        <div class="row">
+                            <button class="btn primary" disabled="@busy" @onclick="() => DecideExternalAsync(true)">Allow</button>
+                            <button class="btn" disabled="@busy" @onclick="() => DecideExternalAsync(false)">Decline</button>
+                        </div>
+                    </section>
+                }
+
+                @if (actions.CanAnswer)
+                {
+                    <section class="card">
+                        <div class="row between">
+                            <h2>Clarifying questions</h2>
+                            <span class="muted small">@session.OpenQuestions.Count(q => q.Required) required</span>
+                        </div>
+                        <ol class="questions">
+                            @foreach (var q in session.OpenQuestions)
+                            {
+                                var draft = drafts[q.Id];
+                                <li class="question @(draft.Declined ? "declined" : "")">
+                                    <div class="row between">
+                                        <strong>@q.Question</strong>
+                                        @if (q.Required) { <span class="pill warn">Required</span> }
+                                    </div>
+                                    <p class="muted small">@q.Rationale</p>
+                                    @if (q.SuggestedAnswers.Count > 0)
+                                    {
+                                        <div class="chips">
+                                            @foreach (var s in q.SuggestedAnswers)
+                                            {
+                                                <button type="button" class="chip @(draft.Answer == s ? "on" : "")"
+                                                        disabled="@draft.Declined" @onclick="() => draft.Answer = s">@s</button>
+                                            }
+                                        </div>
+                                    }
+                                    <textarea rows="2" placeholder="Your answer" disabled="@draft.Declined" @bind="draft.Answer" @bind:event="oninput"></textarea>
+                                    @if (!session.Options.StrictMode)
+                                    {
+                                        <label class="checkbox small">
+                                            <input type="checkbox" @bind="draft.Declined" /> Skip this question (it will be listed as unresolved)
+                                        </label>
+                                    }
+                                </li>
+                            }
+                        </ol>
+                        <div class="row end">
+                            <button class="btn primary" disabled="@busy" @onclick="SubmitAsync">
+                                @if (busy) { <span class="spinner"></span> } Submit answers
+                            </button>
+                        </div>
+                    </section>
+                }
+
+                <section class="card">
+                    <h2>Rewrite</h2>
+                    @if (actions.CanRewrite)
+                    {
+                        <p>The clarification threshold is met. Generate the rewritten prompt.</p>
+                        <button class="btn primary" disabled="@busy" @onclick="() => RewriteAsync(false)">
+                            @if (busy) { <span class="spinner"></span> } Generate rewrite
+                        </button>
+                    }
+                    else if (actions.CanProceedWithGaps)
+                    {
+                        <p class="muted">You can proceed now. Every gap will be listed in the result as unresolved, and nothing will be guessed silently.</p>
+                        @if (actions.RequiresAssumptionApproval)
+                        {
+                            <div class="callout">
+                                <strong>Proceeding requires these assumptions, which would materially affect the result:</strong>
+                                <ul>@foreach (var a in actions.MaterialAssumptions) { <li>@a</li> }</ul>
+                                <label class="checkbox"><input type="checkbox" @bind="acceptAssumptions" /> I approve these assumptions</label>
+                            </div>
+                        }
+                        <button class="btn" disabled="@(busy || (actions.RequiresAssumptionApproval && !acceptAssumptions))" @onclick="() => RewriteAsync(true)">
+                            Proceed with gaps disclosed
+                        </button>
+                    }
+                    else if (session.Options.StrictMode)
+                    {
+                        <p class="muted">Strict mode: the rewrite unlocks once every question has an explicit answer.</p>
+                    }
+                </section>
+            }
+        </div>
+
+        <aside class="stack">
+            <section class="card">
+                <h2>Original prompt</h2>
+                <pre class="prompt-block">@session.OriginalPrompt</pre>
+            </section>
+
+            @if (analysis.Issues.Count > 0)
+            {
+                <section class="card">
+                    <h2>Issues found</h2>
+                    <ul class="issues">
+                        @foreach (var issue in analysis.Issues)
+                        {
+                            <li class="sev-@issue.Severity.ToString().ToLowerInvariant()">
+                                <span class="pill">@Humanize(issue.Category.ToString())</span>
+                                @issue.Description
+                                @if (!string.IsNullOrEmpty(issue.Excerpt)) { <q>@issue.Excerpt</q> }
+                            </li>
+                        }
+                    </ul>
+                </section>
+            }
+
+            <section class="card">
+                <h2>Coverage</h2>
+                <ul class="dimensions">
+                    @foreach (var d in analysis.Dimensions)
+                    {
+                        <li class="dim-@d.Status.ToString().ToLowerInvariant()" title="@d.Note">
+                            <span class="dot"></span>
+                            <span>@Humanize(d.Dimension.ToString())</span>
+                            <span class="muted small">@Humanize(d.Status.ToString())</span>
+                        </li>
+                    }
+                </ul>
+            </section>
+
+            @if (session.Rounds.Any(r => r.AnsweredAt is not null))
+            {
+                <section class="card">
+                    <h2>Answers so far</h2>
+                    <dl class="history">
+                        @foreach (var r in session.Rounds.Where(r => r.AnsweredAt is not null))
+                        {
+                            @foreach (var q in r.Analysis.Questions)
+                            {
+                                var a = r.Answers.FirstOrDefault(x => x.QuestionId == q.Id);
+                                <dt>@q.Question</dt>
+                                <dd class="@(a?.IsExplicit == true ? "" : "muted")">@(a?.IsExplicit == true ? a.Answer : "Skipped")</dd>
+                            }
+                        }
+                    </dl>
+                </section>
+            }
+        </aside>
+    </div>
+}
+
+@code {
+    [Parameter] public string Id { get; set; } = "";
+    [CascadingParameter] private Task<AuthenticationState> AuthState { get; set; } = default!;
+
+    private RefinementSession? session;
+    private bool notFound;
+    private bool busy;
+    private bool acceptAssumptions;
+    private ErrorInfo? error;
+    private Dictionary<string, AnswerDraft> drafts = new();
+
+    private sealed class AnswerDraft
+    {
+        public string? Answer { get; set; }
+        public bool Declined { get; set; }
+    }
+
+    private sealed record ErrorInfo(string Title, string Message, IReadOnlyList<string> Items);
+
+    protected override async Task OnParametersSetAsync()
+    {
+        try
+        {
+            SetSession(await Service.GetAsync(await UserIdAsync(), Id));
+        }
+        catch (SessionNotFoundException)
+        {
+            notFound = true;
+        }
+    }
+
+    private async Task<string> UserIdAsync() => (await AuthState).User.GetUserId();
+
+    private void SetSession(RefinementSession s)
+    {
+        session = s;
+        drafts = s.OpenQuestions.ToDictionary(q => q.Id, _ => new AnswerDraft());
+        acceptAssumptions = false;
+    }
+
+    private Task SubmitAsync() => RunAsync(async uid =>
+    {
+        var answers = drafts.Select(kv => new ClarificationAnswer
+        {
+            QuestionId = kv.Key,
+            Answer = kv.Value.Declined ? null : kv.Value.Answer,
+            Declined = kv.Value.Declined || string.IsNullOrWhiteSpace(kv.Value.Answer),
+        }).ToList();
+        return await Service.SubmitAnswersAsync(uid, Id, answers, null);
+    });
+
+    private Task DecideExternalAsync(bool allow) =>
+        RunAsync(uid => Service.SubmitAnswersAsync(uid, Id, [], allow));
+
+    private Task RewriteAsync(bool force) =>
+        RunAsync(uid => Service.RewriteAsync(uid, Id, new RewriteRequest { Force = force, AcceptAssumptions = acceptAssumptions }));
+
+    private async Task RunAsync(Func<string, Task<RefinementSession>> action)
+    {
+        busy = true;
+        error = null;
+        try
+        {
+            SetSession(await action(await UserIdAsync()));
+        }
+        catch (ClarificationIncompleteException ex)
+        {
+            var names = session!.OpenQuestions.Where(q => ex.MissingQuestionIds.Contains(q.Id)).Select(q => q.Question).ToList();
+            error = new ErrorInfo("Answers incomplete", ex.Message, names);
+        }
+        catch (ClarificationRequiredException ex)
+        {
+            error = new ErrorInfo("Cannot rewrite yet", ex.Message, ex.Unresolved);
+        }
+        catch (AssumptionApprovalRequiredException ex)
+        {
+            error = new ErrorInfo("Approval needed", ex.Message, ex.Assumptions);
+        }
+        catch (PromptForgeException ex)
+        {
+            error = new ErrorInfo("Something went wrong", ex.Message, ex.Details);
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    internal static string Humanize(string pascal) =>
+        System.Text.RegularExpressions.Regex.Replace(pascal, "(?<!^)([A-Z])", " $1").ToLowerInvariant() switch
+        {
+            var s => char.ToUpperInvariant(s[0]) + s[1..],
+        };
+}

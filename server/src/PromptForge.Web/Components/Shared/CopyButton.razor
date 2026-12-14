@@ -1,0 +1,18 @@
+@* Copies text to the clipboard via js/app.js. *@
+@inject IJSRuntime JS
+
+<button type="button" class="btn ghost small" @onclick="CopyAsync">@(copied ? "Copied" : "Copy")</button>
+
+@code {
+    [Parameter, EditorRequired] public string Text { get; set; } = "";
+    private bool copied;
+
+    private async Task CopyAsync()
+    {
+        await JS.InvokeVoidAsync("promptForge.copy", Text);
+        copied = true;
+        StateHasChanged();
+        await Task.Delay(1500);
+        copied = false;
+    }
+}

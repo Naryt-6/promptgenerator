@@ -1,0 +1,157 @@
+@page "/"
+@attribute [Authorize]
+@rendermode InteractiveServer
+@* Compose page: prompt editor with live lint checks and the refinement options. *@
+@inject RefinementService Service
+@inject NavigationManager Navigation
+
+<PageTitle>@Branding.Value.AppName · New prompt</PageTitle>
+
+<section class="hero">
+    <h1>Refine a prompt</h1>
+    <p class="muted">
+        Paste a prompt you plan to give an LLM, a code model, or an image, audio or video generator.
+        @Branding.Value.AppName diagnoses it, asks only the questions that change the result, and rewrites it once it understands your goal.
+    </p>
+</section>
+
+<div class="grid-2">
+    <section class="card">
+        <label class="label" for="prompt">Your prompt</label>
+        <textarea id="prompt" class="prompt-input" rows="12" maxlength="@PromptLinter.MaxPromptLength"
+                  placeholder="e.g. Write a blog post about our new product launch"
+                  @bind="prompt" @bind:event="oninput" @bind:after="OnPromptChanged"></textarea>
+        <div class="row between muted small">
+            <span>@PromptLinter.WordCount(prompt ?? "") words</span>
+            <span>@((prompt ?? "").Length.ToString("N0")) / @PromptLinter.MaxPromptLength.ToString("N0")</span>
+        </div>
+
+        <details class="options" open>
+            <summary>Options</summary>
+            <div class="options-grid">
+                <label class="toggle">
+                    <input type="checkbox" @bind="strict" />
+                    <span>
+                        <strong>Strict mode</strong>
+                        <small>Every question must be answered; nothing is inferred.</small>
+                    </span>
+                </label>
+                <label class="toggle">
+                    <input type="checkbox" @bind="allowExternal" />
+                    <span>
+                        <strong>Allow external sources</strong>
+                        <small>Pre-approve web search when the prompt depends on current facts.</small>
+                    </span>
+                </label>
+                <label class="toggle">
+                    <input type="checkbox" @bind="variants" />
+                    <span>
+                        <strong>Model-specific variants</strong>
+                        <small>Also produce text, multimodal and media-model versions.</small>
+                    </span>
+                </label>
+                <label>
+                    Target system
+                    <select @bind="target">
+                        @foreach (var m in Enum.GetValues<TargetModality>())
+                        {
+                            <option value="@m">@ModalityLabel(m)</option>
+                        }
+                    </select>
+                </label>
+                <label>
+                    Confidence threshold: <strong>@threshold%</strong>
+                    <input type="range" min="@RefinementOptions.MinConfidenceThreshold" max="100" step="1" @bind="threshold" @bind:event="oninput" />
+                </label>
+                <label>
+                    Length of the rewritten prompt
+                    <input type="text" placeholder="Concise but complete" @bind="length" maxlength="120" />
+                </label>
+            </div>
+        </details>
+
+        @if (error is not null)
+        {
+            <p class="error" role="alert">@error</p>
+        }
+
+        <div class="row end">
+            <button class="btn primary" disabled="@(busy || string.IsNullOrWhiteSpace(prompt))" @onclick="StartAsync">
+                @if (busy)
+                {
+                    <span class="spinner"></span><span>Analysing...</span>
+                }
+                else
+                {
+                    <span>Analyse prompt</span>
+                }
+            </button>
+        </div>
+    </section>
+
+    <aside class="card">
+        <div class="row between">
+            <h2>Instant checks</h2>
+            <span class="pill">@PromptLinter.ClarityScore(lint)/100</span>
+        </div>
+        <p class="muted small">Rule-based checks that run as you type. The full analysis runs when you submit.</p>
+        <LintList Findings="lint" />
+    </aside>
+</div>
+
+@code {
+    private string? prompt;
+    private bool strict;
+    private bool allowExternal;
+    private bool variants = true;
+    private TargetModality target = TargetModality.Unknown;
+    private int threshold = RefinementOptions.DefaultConfidenceThreshold;
+    private string? length;
+    private IReadOnlyList<LintFinding> lint = [];
+    private bool busy;
+    private string? error;
+
+    [CascadingParameter] private Task<AuthenticationState> AuthState { get; set; } = default!;
+
+    private void OnPromptChanged() => lint = Service.Lint(prompt ?? "");
+
+    private async Task StartAsync()
+    {
+        busy = true;
+        error = null;
+        try
+        {
+            var user = (await AuthState).User;
+            var session = await Service.StartAsync(user.GetUserId(), prompt ?? "", new RefinementOptions
+            {
+                StrictMode = strict,
+                AllowExternalSources = allowExternal,
+                IncludeModelVariants = variants,
+                TargetModality = target,
+                ConfidenceThreshold = threshold,
+                LengthPreference = length,
+            });
+            Navigation.NavigateTo($"/s/{session.Id}");
+        }
+        catch (PromptForgeException ex)
+        {
+            error = ex.Message;
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    internal static string ModalityLabel(TargetModality m) => m switch
+    {
+        TargetModality.Unknown => "Detect automatically",
+        TargetModality.Text => "Text LLM",
+        TargetModality.Code => "Code model",
+        TargetModality.Multimodal => "Multimodal LLM",
+        TargetModality.Image => "Image generator",
+        TargetModality.Audio => "Audio generator",
+        TargetModality.Video => "Video generator",
+        _ => m.ToString(),
+    };
+}

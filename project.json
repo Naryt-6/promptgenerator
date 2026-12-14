@@ -1,0 +1,8 @@
+{
+  "_comment": "Project identity. tool/rename.py reads the current values from here and updates them; do not edit by hand.",
+  "displayName": "PromptForge",
+  "developer": "Tyran Meyer",
+  "appId": "com.tyranmeyer.promptforge",
+  "cloudRunService": "promptforge",
+  "repository": "https://github.com/Naryt-6/promptgenerator"
+}

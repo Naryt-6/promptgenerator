@@ -89,6 +89,19 @@ What the offline column means in practice:
 
 ## Hosting
 
+### Free route (Spark + Render), in use
+
+- **The server sleeps** after 15 minutes without traffic and takes about a minute to wake. Render shows a loading page meanwhile.
+- **Render may restart a free server at any time.** Open web pages lose their live connection and must be reloaded; saved sessions are kept in Firestore.
+- **750 free instance hours a month** per Render account; enough for this one service. A second always-busy free service would exhaust them.
+- **Monthly free bandwidth and build minutes.** Without a payment method on Render, going over suspends free services until the next month instead of billing. Every push to `main` triggers a build.
+- **Firestore is reached with a service-account key** (a long-lived secret) instead of Google's keyless identity, because the server isn't on Google Cloud. It is limited to the *Cloud Datastore User* role. See SECURITY.md.
+- **Spark quotas** (Firestore reads, writes and storage per day; Auth sign-ups) are small but far above what ~11 users need. Over a quota, Firestore refuses requests until the daily reset; it can't bill.
+- **Per-IP rate limiting behind Render** uses the last `X-Forwarded-For` entry. If Render's front end adds more than one hop, all users may appear to share one address and share the per-IP limit. Per-user limits are unaffected. Check the logs after going live.
+- These Render limits come from render.com/docs/free, checked on 2026-12-18. Render can change them.
+
+### Google Cloud route (Blaze + Cloud Run)
+
 - **Firebase Hosting can't run the C# server.** The server runs on Cloud Run in the same Firebase project, and `PROJECT.web.app` redirects to it. See DEPLOYMENT.md for the reasons.
   - The specific Hosting-rewrite limits named there (60-second timeout, no WebSockets, only the `__session` cookie passed through) are from my knowledge. I could not re-check them against firebase.google.com from the build environment, so verify them if you plan to change this design.
 - **Behind Cloud Run, the per-IP rate limit** relies on the `X-Forwarded-For` header from Google's front end. Check in production logs that client IPs appear as expected.

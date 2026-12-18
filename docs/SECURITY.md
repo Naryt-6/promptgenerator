@@ -13,6 +13,12 @@ Please don't open a public issue. Contact the maintainer, Tyran Meyer, through t
   - In production it lives in Google Secret Manager. Only the Cloud Run runtime service account can read it.
   - Locally it lives in `dotnet user-secrets` or an environment variable.
   - It is never sent to a client, and never logged.
+- On the **free route (Render)**, the server needs a **service-account key** to reach Firestore:
+  - it is a dedicated account with only the *Cloud Datastore User* role;
+  - it is stored only as a secret environment variable in Render (`Firebase__ServiceAccountJson`), never in the repo or a file in the image;
+  - it can be revoked at any time in Google Cloud console (IAM & Admin → Service Accounts → Keys);
+  - the Gemini key is likewise a Render secret (`GEMINI_API_KEY`).
+  Keys are a weaker pattern than Cloud Run's keyless identity. Rotate the key if it may have leaked, and delete downloaded copies.
 - Firebase web/app identifiers (`apiKey`, `appId`, project id) are public by design. Security comes from sign-in, server checks and Firestore rules.
 - `.gitignore` excludes `.env` files, service-account JSON, `google-services.json`, `GoogleService-Info.plist`, `.firebaserc` and dart-define files.
 - CI and deploy use **Workload Identity Federation**: no Google key is stored in GitHub. Checkout runs with `persist-credentials: false`.

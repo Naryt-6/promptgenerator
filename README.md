@@ -79,7 +79,8 @@ flowchart TB
 | `mobile/` | Flutter client (Provider, `http`, Firebase Auth) with an offline Dart port of the engine. |
 | `shared/` | Engine test fixtures that both the C# and Dart test suites must match. |
 | `firebase/` | Firestore security rules, indexes, Hosting redirect. |
-| `deploy/` | Scripts to set up Google Cloud and deploy to Cloud Run and Firebase. |
+| `deploy/` | Scripts to set up Google Cloud and deploy to Cloud Run and Firebase (Blaze route). |
+| `render.yaml` | Render Blueprint for the free route. |
 | `tool/rename.py` | Renames the app, app id, developer or repository everywhere (reads `project.json`). |
 
 More detail in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Current status and decisions: [PROJECT_STATE.md](PROJECT_STATE.md).
@@ -136,7 +137,7 @@ Or set the `GEMINI_API_KEY` environment variable. The model and thinking levels 
    cp .firebaserc.example .firebaserc   # put your project id in it
    firebase deploy --only firestore
    ```
-4. **Server credentials:** the server uses Google Application Default Credentials. Locally, run `gcloud auth application-default login`; on Cloud Run, the service account needs the *Cloud Datastore User* role.
+4. **Server credentials:** the server uses Google Application Default Credentials. Locally, run `gcloud auth application-default login`; on Cloud Run, the service account needs the *Cloud Datastore User* role. Outside Google Cloud (for example on Render), put a service-account key's JSON in the secret setting `Firebase__ServiceAccountJson`.
 5. **Configure the server** (user secrets, environment variables or `appsettings.json`). These identifiers are public; they are not secrets:
    ```bash
    dotnet user-secrets set "Firebase:ProjectId" "<project-id>"
@@ -156,7 +157,16 @@ Once `Firebase:ProjectId` is set, every API call requires a valid Firebase ID to
 
 ## Go live
 
-The full step-by-step guide is in **[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)**. In short:
+There are two routes:
+
+| Route | Guide | Plan | Card |
+|---|---|---|---|
+| **Free** (in use) | **[docs/DEPLOY-FREE.md](docs/DEPLOY-FREE.md)** | Firebase Spark + Render free web service (`render.yaml`) | None |
+| Google Cloud | [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) | Firebase Blaze + Cloud Run | Required (Google places a temporary hold) |
+
+The free route is done entirely in web consoles, so it works from a phone. The server sleeps after 15 minutes without visitors and takes about a minute to wake.
+
+The Google Cloud route, in short:
 
 ```bash
 PROJECT_ID=<id> ./deploy/setup-gcp.sh

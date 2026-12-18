@@ -1,5 +1,7 @@
 # Going live on Firebase
 
+> **No card? Use [DEPLOY-FREE.md](DEPLOY-FREE.md) instead.** It keeps Firebase on the free Spark plan and runs the server on Render's free plan. This guide needs Blaze.
+
 This guide takes PromptForge from a fresh Google account to a public site, with the Android and iOS apps connected to it.
 
 ## What runs where

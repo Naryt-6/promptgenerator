@@ -6,7 +6,7 @@ The living status of PromptForge. Update it whenever something below changes. Th
 |---|---|
 | Developer and owner | Tyran Meyer |
 | Status | Feature-complete MVP. Tested locally. **Not yet deployed.** |
-| Last updated | 2026-12-12 |
+| Last updated | 2026-12-18 |
 
 ## Components
 
@@ -18,7 +18,8 @@ The living status of PromptForge. Update it whenever something below changes. Th
 | Mobile app (`mobile/`) | Done. Online, auto-fallback and device-only modes. | 34 Flutter tests, including engine parity |
 | On-device engine (`mobile/lib/offline`) | Done. Identical scores to the server's offline engine. | 15 shared fixtures (`shared/engine-fixtures.json`) |
 | Firebase rules and indexes (`firebase/`) | Done | Not tested with the emulator in CI |
-| Deployment (`deploy/`, `.github/workflows/deploy.yml`) | Written and shellchecked | **Not run against a real project** |
+| Deployment, free route (`render.yaml`, `docs/DEPLOY-FREE.md`) | Written. PORT handling and service-account credentials tested locally. | **Not yet run on Render** |
+| Deployment, Blaze route (`deploy/`, `.github/workflows/deploy.yml`) | Written and shellchecked | Not run against a real project; not the route in use |
 | Docs | Done | — |
 
 ## How the pieces connect
@@ -41,6 +42,7 @@ The living status of PromptForge. Update it whenever something below changes. Th
 | 2026-12 | Gemini (free tier) replaces Claude; rule-based engine as automatic fallback | Zero running cost for the owner and users; over the free limit Google refuses calls instead of charging |
 | 2026-12 | Blaze plan, region `us-central1`, image and source cleanup in the deploy script | Server code needs Blaze; staying inside free allowances keeps the cost at $0 |
 | 2026-12 | Gemini web research off by default | Separate free allowance and display rules for Google Search results; not yet reviewed |
+| 2026-12-18 | **Free route: Firebase Spark + Render free web service** replaces Blaze + Cloud Run | Blaze needs a card and a temporary $50 hold. Render's free plan needs no card and suspends instead of billing. Trade-offs: the server sleeps when idle, and Firestore is reached with a least-privilege service-account key. |
 | 2026-12 | App id `com.tyranmeyer.promptforge` | Identifies the developer; changeable with `tool/rename.py` before the first store release |
 
 ## Known limits
@@ -53,8 +55,8 @@ See [docs/LIMITATIONS.md](docs/LIMITATIONS.md) for the full list. The most impor
 
 ## Next steps
 
-1. Push to GitHub under Tyran Meyer's account; set `repository` with `tool/rename.py --repository <url>`.
-2. Go live, following [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+1. ~~Push to GitHub under Tyran Meyer's account~~ Done: https://github.com/Naryt-6/promptgenerator.
+2. Go live, following [docs/DEPLOY-FREE.md](docs/DEPLOY-FREE.md) (in progress).
 3. Run on real Android and iOS devices with Firebase. Check Google sign-in (SHA-1 and the iOS URL scheme).
 4. Run one live Gemini session and check structured output, the fallback message and refusal handling.
 5. Before store release:

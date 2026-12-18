@@ -1,0 +1,34 @@
+# Render Blueprint: runs the PromptForge server (web app + API) on Render's free plan.
+# In the Render dashboard choose New > Blueprint and pick this repository. Render reads this file and
+# asks for every value marked "sync: false"; those values stay in Render and are never committed here.
+# Step-by-step guide: docs/DEPLOY-FREE.md
+services:
+  - type: web
+    name: promptforge
+    runtime: docker
+    plan: free
+    # Pick the region nearest your Firestore location: oregon, ohio, virginia, frankfurt or singapore.
+    region: oregon
+    dockerfilePath: ./server/Dockerfile
+    dockerContext: ./server
+    healthCheckPath: /api/v1/health
+    # Redeploy on every push to main.
+    autoDeployTrigger: commit
+    envVars:
+      - key: ASPNETCORE_ENVIRONMENT
+        value: Production
+      # Render tells the app which port to use through PORT (its default is 10000); Program.cs reads it.
+      - key: PORT
+        value: "8080"
+      # Firebase project id and web app config (public identifiers, not secrets).
+      - key: Firebase__ProjectId
+        sync: false
+      - key: Firebase__WebApiKey
+        sync: false
+      - key: Firebase__AppId
+        sync: false
+      # Secrets: the Firestore service-account key (whole JSON) and the free Gemini API key.
+      - key: Firebase__ServiceAccountJson
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false

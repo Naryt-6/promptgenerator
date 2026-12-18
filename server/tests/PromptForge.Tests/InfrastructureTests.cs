@@ -1,4 +1,7 @@
 using System.Text.Json;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using PromptForge.Infrastructure;
 using PromptForge.Core.Abstractions;
 using PromptForge.Core.Domain;
 using PromptForge.Core.Offline;
@@ -133,5 +136,49 @@ public class ProblemMappingTests
         Assert.Equal(400, PromptForgeExceptionHandler.StatusFor(new ClarificationIncompleteException(["q"])));
         Assert.Equal(422, PromptForgeExceptionHandler.StatusFor(new PromptRefusedException("m")));
         Assert.Equal(503, PromptForgeExceptionHandler.StatusFor(new IntelligenceUnavailableException("m")));
+    }
+}
+
+public class FirestoreCredentialTests
+{
+    private static IServiceProvider Build(string json) =>
+        new ServiceCollection()
+            .AddLogging()
+            .AddPromptForge(new ConfigurationBuilder()
+                .AddInMemoryCollection(new Dictionary<string, string?>
+                {
+                    ["Firebase:ProjectId"] = "demo-project",
+                    ["Firebase:ServiceAccountJson"] = json,
+                })
+                .Build())
+            .BuildServiceProvider();
+
+    [Fact]
+    public void ServiceAccountKey_IsAccepted()
+    {
+        // A throwaway key generated for the test; it is never sent anywhere.
+        using var rsa = System.Security.Cryptography.RSA.Create(2048);
+        var json = JsonSerializer.Serialize(new Dictionary<string, string>
+        {
+            ["type"] = "service_account",
+            ["project_id"] = "demo-project",
+            ["private_key_id"] = "test",
+            ["private_key"] = rsa.ExportPkcs8PrivateKeyPem(),
+            ["client_email"] = "promptforge-server@demo-project.iam.gserviceaccount.com",
+            ["client_id"] = "1",
+            ["token_uri"] = "https://oauth2.googleapis.com/token",
+        });
+
+        var db = Build(json).GetRequiredService<Google.Cloud.Firestore.FirestoreDb>();
+
+        Assert.Equal("demo-project", db.ProjectId);
+    }
+
+    [Fact]
+    public void OtherCredentialTypes_AreRejected()
+    {
+        const string json = """{"type":"external_account","audience":"x","subject_token_type":"x","token_url":"https://example.com","credential_source":{"file":"/etc/passwd"}}""";
+
+        Assert.ThrowsAny<Exception>(() => Build(json).GetRequiredService<Google.Cloud.Firestore.FirestoreDb>());
     }
 }

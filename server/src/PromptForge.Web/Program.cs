@@ -19,6 +19,12 @@ using PromptForge.Web.Security;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// Hosts such as Render and Cloud Run tell the app which port to listen on through PORT.
+if (Environment.GetEnvironmentVariable("PORT") is { Length: > 0 } port && int.TryParse(port, out var portNumber))
+{
+    builder.WebHost.UseUrls($"http://+:{portNumber}");
+}
+
 // Reject oversized request bodies early. The largest legitimate body is a 20,000-character prompt.
 builder.WebHost.ConfigureKestrel(o => o.Limits.MaxRequestBodySize = 256 * 1024);
 

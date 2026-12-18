@@ -1,4 +1,6 @@
+using Google.Apis.Auth.OAuth2;
 using Google.Cloud.Firestore;
+using Google.Cloud.Firestore.V1;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -33,6 +35,14 @@ public sealed class FirebaseOptions
 
     /// <summary>Firebase web app id, used by the browser sign-in page.</summary>
     public string? AppId { get; set; }
+
+    /// <summary>
+    /// Contents of a service-account key (JSON) that may read and write Firestore. Needed only when the
+    /// server runs outside Google Cloud (for example on Render); on Cloud Run leave it empty and the
+    /// service's own identity is used. This is a secret: set it as a secret environment variable
+    /// (Firebase__ServiceAccountJson), never in a committed file.
+    /// </summary>
+    public string? ServiceAccountJson { get; set; }
 }
 
 /// <summary>
@@ -108,6 +118,13 @@ public static class DependencyInjection
             services.AddSingleton(_ => new FirestoreDbBuilder
             {
                 ProjectId = firebase.ProjectId,
+                // Null means Google's default credentials (the Cloud Run service identity, or gcloud locally).
+                // The JSON is parsed strictly as a service-account key, so no other credential type can be smuggled in.
+                GoogleCredential = string.IsNullOrWhiteSpace(firebase.ServiceAccountJson)
+                    ? null
+                    : CredentialFactory.FromJson<ServiceAccountCredential>(firebase.ServiceAccountJson)
+                        .ToGoogleCredential()
+                        .CreateScoped(FirestoreClient.DefaultScopes),
                 // Honour FIRESTORE_EMULATOR_HOST for local development with the Firebase emulator.
                 EmulatorDetection = Google.Api.Gax.EmulatorDetection.EmulatorOrProduction,
             }.Build());

@@ -7,8 +7,8 @@ services:
     name: promptforge
     runtime: docker
     plan: free
-    # Pick the region nearest your Firestore location: oregon, ohio, virginia, frankfurt or singapore.
-    region: oregon
+    # Matches the Firestore location (Europe). Options: oregon, ohio, virginia, frankfurt, singapore. Fixed after creation.
+    region: frankfurt
     dockerfilePath: ./server/Dockerfile
     dockerContext: ./server
     healthCheckPath: /api/v1/health

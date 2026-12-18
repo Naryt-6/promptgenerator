@@ -91,14 +91,18 @@ To find them again later: **⚙** → **Project settings** → **General**, scro
 
    | Firestore location | Render region |
    |---|---|
-   | `nam5 (United States)` or `us-west1 (Oregon)` | `oregon` (already set in `render.yaml`) |
-   | `eur3 (Europe)` or `europe-west3 (Frankfurt)` | `frankfurt` |
+   | `nam5 (United States)` or `us-west1 (Oregon)` | `oregon` |
+   | `eur3 (Europe)` or any `europe-...` location | `frankfurt` (set in `render.yaml`) |
    | `asia-southeast1 (Singapore)` | `singapore` |
 
-   If you choose anything other than a US location, **tell Claude before step 9**, so `render.yaml` can be switched first. Render's region can't be changed after creation either.
+   `render.yaml` is set to `frankfurt` to match the Europe location chosen for this project. If you ever recreate the database elsewhere, change the region there **before** step 9: Render's region can't be changed after creation either.
 5. Choose **Start in production mode** (everything locked) → **Create**.
 
-## Step 5. Paste the security rules
+## Step 5 (optional). Paste the security rules
+
+"Production mode" already blocks every browser and app from Firestore. That is enough: the PromptForge web app and mobile app never read Firestore directly (everything goes through the server, whose key bypasses the rules). The rules below are the same lockdown, written out explicitly and kept in the repo; pasting them is tidy but not required.
+
+There is no file to open: the rules are edited in the browser. The **Publish** button only appears (top right of the editor) after you change the text.
 
 1. In **Firestore Database**, open the **Rules** tab (swipe the tabs if needed).
 2. Select everything in the editor and delete it. Press and hold → **Select all** → delete.

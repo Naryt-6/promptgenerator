@@ -181,4 +181,14 @@ public class FirestoreCredentialTests
 
         Assert.ThrowsAny<Exception>(() => Build(json).GetRequiredService<Google.Cloud.Firestore.FirestoreDb>());
     }
+
+    [Fact]
+    public void TruncatedKey_GivesPlainMessageWithoutEchoingIt()
+    {
+        const string json = "{\"type\":\"service_account\",\"private_key\":\"SECRET-PART";
+
+        var ex = Assert.Throws<InvalidOperationException>(() => Build(json).GetRequiredService<Google.Cloud.Firestore.FirestoreDb>());
+        Assert.Contains("Firebase__ServiceAccountJson", ex.Message);
+        Assert.DoesNotContain("SECRET-PART", ex.ToString());
+    }
 }

@@ -66,6 +66,27 @@ public sealed record PromptForgeRuntimeInfo(string Engine, string Store, bool Fi
 public static class DependencyInjection
 {
     /// <summary>
+    /// Parses <see cref="FirebaseOptions.ServiceAccountJson"/> strictly as a service-account key, so no other
+    /// credential type can be smuggled in. A malformed value stops startup with a plain message that names the
+    /// setting but never echoes its contents, since it is a secret.
+    /// </summary>
+    private static Google.Apis.Auth.OAuth2.GoogleCredential ServiceAccountCredentialFrom(string json)
+    {
+        try
+        {
+            return CredentialFactory.FromJson<ServiceAccountCredential>(json)
+                .ToGoogleCredential()
+                .CreateScoped(FirestoreClient.DefaultScopes);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or FormatException)
+        {
+            throw new InvalidOperationException(
+                "Firebase__ServiceAccountJson is not a valid service-account key. Paste the whole downloaded JSON file, " +
+                "from the first '{' to the last '}', with nothing added or cut off.");
+        }
+    }
+
+    /// <summary>
     /// Registers PromptForge services. With no Gemini key the rule-based engine is used; with no
     /// Firebase project id sessions are stored on disk or in memory. Both fall-backs suit local development.
     /// </summary>
@@ -122,9 +143,7 @@ public static class DependencyInjection
                 // The JSON is parsed strictly as a service-account key, so no other credential type can be smuggled in.
                 GoogleCredential = string.IsNullOrWhiteSpace(firebase.ServiceAccountJson)
                     ? null
-                    : CredentialFactory.FromJson<ServiceAccountCredential>(firebase.ServiceAccountJson)
-                        .ToGoogleCredential()
-                        .CreateScoped(FirestoreClient.DefaultScopes),
+                    : ServiceAccountCredentialFrom(firebase.ServiceAccountJson),
                 // Honour FIRESTORE_EMULATOR_HOST for local development with the Firebase emulator.
                 EmulatorDetection = Google.Api.Gax.EmulatorDetection.EmulatorOrProduction,
             }.Build());

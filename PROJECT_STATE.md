@@ -5,8 +5,8 @@ The living status of PromptForge. Update it whenever something below changes. Th
 | | |
 |---|---|
 | Developer and owner | Tyran Meyer |
-| Status | Feature-complete MVP. Tested locally. **Not yet deployed.** |
-| Last updated | 2026-12-18 |
+| Status | **Live** at https://promptforge-04s8.onrender.com (Render free plan, Frankfurt; Firebase Spark). |
+| Last updated | 2026-12-25 |
 
 ## Components
 
@@ -18,7 +18,7 @@ The living status of PromptForge. Update it whenever something below changes. Th
 | Mobile app (`mobile/`) | Done. Online, auto-fallback and device-only modes. | 34 Flutter tests, including engine parity |
 | On-device engine (`mobile/lib/offline`) | Done. Identical scores to the server's offline engine. | 15 shared fixtures (`shared/engine-fixtures.json`) |
 | Firebase rules and indexes (`firebase/`) | Done | Not tested with the emulator in CI |
-| Deployment, free route (`render.yaml`, `docs/DEPLOY-FREE.md`) | Written. PORT handling and service-account credentials tested locally. | **Not yet run on Render** |
+| Deployment, free route (`render.yaml`, `docs/DEPLOY-FREE.md`) | **Deployed.** Health check reports engine `gemini-4-hydrogen`, store `firestore`, Firebase Auth on. | Checked live on 2026-12-25 |
 | Deployment, Blaze route (`deploy/`, `.github/workflows/deploy.yml`) | Written and shellchecked | Not run against a real project; not the route in use |
 | Docs | Done | — |
 
@@ -56,7 +56,7 @@ See [docs/LIMITATIONS.md](docs/LIMITATIONS.md) for the full list. The most impor
 ## Next steps
 
 1. ~~Push to GitHub under Tyran Meyer's account~~ Done: https://github.com/Naryt-6/promptgenerator.
-2. Go live, following [docs/DEPLOY-FREE.md](docs/DEPLOY-FREE.md) (in progress).
+2. ~~Go live~~ Done on 2026-12-25. Still to check: sign-in from the live site (Authorized domains), Google sign-in provider, one full refinement session.
 3. Run on real Android and iOS devices with Firebase. Check Google sign-in (SHA-1 and the iOS URL scheme).
 4. Run one live Gemini session and check structured output, the fallback message and refusal handling.
 5. Before store release:

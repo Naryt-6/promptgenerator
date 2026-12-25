@@ -50,7 +50,7 @@ public sealed partial class GeminiPromptIntelligence(
             SystemPrompts.Analysis, PromptRenderer.RenderAnalysis(context), OutputSchemas.Analysis,
             _options.AnalysisThinkingLevel, "analysis", cancellationToken);
 
-        var analysis = Deserialize<PromptAnalysis>(json, "analysis");
+        var analysis = Deserialize<PromptAnalysis>(json.Text, "analysis");
         return analysis with
         {
             Issues = analysis.Issues.Select(i => i with { Excerpt = string.IsNullOrWhiteSpace(i.Excerpt) ? null : i.Excerpt }).ToList(),
@@ -65,7 +65,7 @@ public sealed partial class GeminiPromptIntelligence(
             SystemPrompts.Rewrite, PromptRenderer.RenderRewrite(context), OutputSchemas.Rewrite,
             _options.RewriteThinkingLevel, "rewrite", cancellationToken);
 
-        return Deserialize<PromptRewrite>(json, "rewrite") with { Engine = _options.Model };
+        return Deserialize<PromptRewrite>(json.Text, "rewrite") with { Engine = json.Model };
     }
 
     /// <inheritdoc />
@@ -87,7 +87,7 @@ public sealed partial class GeminiPromptIntelligence(
             ["thinkingConfig"] = new JsonObject { ["thinkingLevel"] = "LOW" },
         };
 
-        var candidate = await SendAsync(request, "research", cancellationToken);
+        var (candidate, _) = await SendAsync(request, "research", cancellationToken);
         return new ResearchBrief
         {
             Summary = CandidateText(candidate).Trim(),
@@ -95,7 +95,7 @@ public sealed partial class GeminiPromptIntelligence(
         };
     }
 
-    private async Task<string> GenerateJsonAsync(
+    private async Task<(string Text, string Model)> GenerateJsonAsync(
         string system, string user, Dictionary<string, JsonElement> schema, string thinkingLevel, string stage, CancellationToken ct)
     {
         var request = BaseRequest(system, user);
@@ -107,13 +107,14 @@ public sealed partial class GeminiPromptIntelligence(
             ["thinkingConfig"] = new JsonObject { ["thinkingLevel"] = thinkingLevel.ToUpperInvariant() },
         };
 
-        var json = CandidateText(await SendAsync(request, stage, ct));
+        var (candidate, model) = await SendAsync(request, stage, ct);
+        var json = CandidateText(candidate);
         if (string.IsNullOrWhiteSpace(json))
         {
             throw new IntelligenceUnavailableException($"The {stage} response was empty.");
         }
 
-        return json;
+        return (json, model);
     }
 
     /// <summary>The parts every request shares: the stage's instructions and the rendered user turn.</summary>
@@ -127,13 +128,51 @@ public sealed partial class GeminiPromptIntelligence(
         }),
     };
 
-    /// <summary>Sends one request and returns the first candidate, translating every failure into a domain exception.</summary>
-    private async Task<JsonElement> SendAsync(JsonObject request, string stage, CancellationToken ct)
+    /// <summary>The configured model followed by its fallbacks, without blanks or repeats.</summary>
+    internal IReadOnlyList<string> ModelsToTry() =>
+        new[] { _options.Model }.Concat(_options.FallbackModels ?? [])
+            .Where(m => !string.IsNullOrWhiteSpace(m))
+            .Select(m => m.Trim())
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
+
+    /// <summary>
+    /// Sends the request to each model in <see cref="ModelsToTry"/> until one answers. Only temporary or
+    /// model-specific failures move on to the next model; a rejected key or request, or a refusal, stops at once.
+    /// </summary>
+    private async Task<(JsonElement Candidate, string Model)> SendAsync(JsonObject request, string stage, CancellationToken ct)
+    {
+        var models = ModelsToTry();
+        for (var i = 0; ; i++)
+        {
+            try
+            {
+                return (await SendToModelAsync(models[i], request, stage, ct), models[i]);
+            }
+            catch (ModelUnavailableException ex) when (i + 1 < models.Count)
+            {
+                LogModelSwitch(logger, models[i], stage, ex.Message, models[i + 1]);
+            }
+            catch (ModelUnavailableException ex)
+            {
+                // Out of models: surface the ordinary domain exception, as callers expect.
+                throw new IntelligenceUnavailableException(ex.Message, ex.InnerException);
+            }
+        }
+    }
+
+    /// <summary>A failure that another model may not share: busy, over its limit, server error, missing or too slow.</summary>
+    private sealed class ModelUnavailableException(string message, Exception? inner = null)
+        : IntelligenceUnavailableException(message, inner);
+
+    /// <summary>Sends one request to one model and returns the first candidate, translating every failure into a domain exception.</summary>
+    private async Task<JsonElement> SendToModelAsync(string model, JsonObject request, string stage, CancellationToken ct)
     {
         var http = httpClientFactory.CreateClient(HttpClientName);
-        var uri = new Uri(new Uri(_options.Endpoint), $"models/{Uri.EscapeDataString(_options.Model)}:generateContent");
+        var uri = new Uri(new Uri(_options.Endpoint), $"models/{Uri.EscapeDataString(model)}:generateContent");
 
-        using var message = new HttpRequestMessage(HttpMethod.Post, uri) { Content = JsonContent.Create(request) };
+        // A fresh copy per attempt: the same JsonObject can't be sent twice.
+        using var message = new HttpRequestMessage(HttpMethod.Post, uri) { Content = JsonContent.Create(request.DeepClone()) };
         // The key goes in a header, never in the URL, so it cannot end up in proxy or request logs.
         message.Headers.Add("x-goog-api-key", _options.ApiKey);
 
@@ -149,7 +188,7 @@ public sealed partial class GeminiPromptIntelligence(
         }
         catch (OperationCanceledException ex) when (!ct.IsCancellationRequested)
         {
-            throw new IntelligenceUnavailableException("The language model took too long to answer.", ex);
+            throw new ModelUnavailableException("The language model took too long to answer.", ex);
         }
         catch (HttpRequestException ex)
         {
@@ -163,14 +202,14 @@ public sealed partial class GeminiPromptIntelligence(
             {
                 var detail = ErrorMessage(body.RootElement);
                 LogApiFailure(logger, stage, (int)response.StatusCode, detail);
-                throw new IntelligenceUnavailableException(response.StatusCode switch
+                throw response.StatusCode switch
                 {
-                    HttpStatusCode.TooManyRequests => "The free Gemini allowance is used up for now. Try again later.",
-                    HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden => "The Gemini API key was rejected. Check the server configuration.",
-                    HttpStatusCode.NotFound => "The configured Gemini model was not found. Check Gemini:Model.",
-                    HttpStatusCode.BadRequest => "The language model rejected the request.",
-                    _ => "The language model service is unavailable. Try again shortly.",
-                });
+                    HttpStatusCode.TooManyRequests => new ModelUnavailableException("The free Gemini allowance is used up for now. Try again later."),
+                    HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden => new IntelligenceUnavailableException("The Gemini API key was rejected. Check the server configuration."),
+                    HttpStatusCode.NotFound => new ModelUnavailableException($"The Gemini model '{model}' was not found. Check Gemini:Model."),
+                    HttpStatusCode.BadRequest => new IntelligenceUnavailableException("The language model rejected the request."),
+                    _ => new ModelUnavailableException("The language model service is unavailable. Try again shortly."),
+                };
             }
 
             var root = body.RootElement;
@@ -286,6 +325,9 @@ public sealed partial class GeminiPromptIntelligence(
             throw new IntelligenceUnavailableException($"The {stage} response could not be parsed.", ex);
         }
     }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "{Model} unavailable for {Stage} ({Reason}); trying {Next}")]
+    private static partial void LogModelSwitch(ILogger logger, string model, string stage, string reason, string next);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Gemini {Stage} request failed with HTTP {Status}: {Detail}")]
     private static partial void LogApiFailure(ILogger logger, string stage, int status, string detail);

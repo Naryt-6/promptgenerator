@@ -70,5 +70,5 @@ public sealed class PromptRefusedException(string message)
     : PromptForgeException(message, "prompt_refused");
 
 /// <summary>The language model provider failed or returned unusable output.</summary>
-public sealed class IntelligenceUnavailableException(string message, Exception? inner = null)
+public class IntelligenceUnavailableException(string message, Exception? inner = null)
     : PromptForgeException(message, "intelligence_unavailable", inner);

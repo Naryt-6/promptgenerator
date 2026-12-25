@@ -69,7 +69,7 @@ public class GeminiEngineTests
 
     private static GeminiPromptIntelligence Engine(FakeGemini fake, Action<GeminiOptions>? configure = null)
     {
-        var options = new GeminiOptions { ApiKey = "test-key", Model = "gemini-test" };
+        var options = new GeminiOptions { ApiKey = "test-key", Model = "gemini-test", FallbackModels = [] };
         configure?.Invoke(options);
         return new GeminiPromptIntelligence(fake, Options.Create(options), NullLogger<GeminiPromptIntelligence>.Instance);
     }
@@ -119,7 +119,7 @@ public class GeminiEngineTests
     [Theory]
     [InlineData(HttpStatusCode.TooManyRequests, "free Gemini allowance")]
     [InlineData(HttpStatusCode.Forbidden, "key was rejected")]
-    [InlineData(HttpStatusCode.NotFound, "model was not found")]
+    [InlineData(HttpStatusCode.NotFound, "was not found")]
     [InlineData(HttpStatusCode.ServiceUnavailable, "unavailable")]
     public async Task HttpErrors_BecomeUnavailable(HttpStatusCode status, string message)
     {
@@ -127,6 +127,60 @@ public class GeminiEngineTests
 
         var ex = await Assert.ThrowsAsync<IntelligenceUnavailableException>(() => Engine(fake).AnalyzeAsync(Analysis));
         Assert.Contains(message, ex.Message);
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.ServiceUnavailable)]
+    [InlineData(HttpStatusCode.TooManyRequests)]
+    [InlineData(HttpStatusCode.InternalServerError)]
+    [InlineData(HttpStatusCode.NotFound)]
+    public async Task BusyModel_SwitchesToNextModel_AndRecordsWhichAnswered(HttpStatusCode status)
+    {
+        var fake = new FakeGemini()
+            .Reply(status, """{"error":{"message":"This model is currently experiencing high demand."}}""")
+            .Reply(HttpStatusCode.OK, FakeGemini.Candidate(RewriteJson));
+
+        var rewrite = await Engine(fake, o => o.FallbackModels = ["gemini-backup"])
+            .RewriteAsync(RewriteContextFor(Analyses.Confident()));
+
+        Assert.Equal("gemini-backup", rewrite.Engine);
+        Assert.Equal(2, fake.Requests.Count);
+        Assert.EndsWith("/models/gemini-test:generateContent", fake.Requests[0].Request.RequestUri!.AbsolutePath);
+        Assert.EndsWith("/models/gemini-backup:generateContent", fake.Requests[1].Request.RequestUri!.AbsolutePath);
+        // Both attempts carry the full request.
+        Assert.Equal(fake.Requests[0].Body.GetRawText(), fake.Requests[1].Body.GetRawText());
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.Forbidden)]
+    [InlineData(HttpStatusCode.BadRequest)]
+    public async Task KeyOrRequestErrors_DoNotTryOtherModels(HttpStatusCode status)
+    {
+        var fake = new FakeGemini().Reply(status, "{}");
+
+        await Assert.ThrowsAsync<IntelligenceUnavailableException>(() =>
+            Engine(fake, o => o.FallbackModels = ["gemini-backup"]).AnalyzeAsync(Analysis));
+        Assert.Single(fake.Requests);
+    }
+
+    [Fact]
+    public async Task AllModelsBusy_BecomesUnavailable()
+    {
+        var fake = new FakeGemini()
+            .Reply(HttpStatusCode.ServiceUnavailable, "{}")
+            .Reply(HttpStatusCode.ServiceUnavailable, "{}");
+
+        await Assert.ThrowsAsync<IntelligenceUnavailableException>(() =>
+            Engine(fake, o => o.FallbackModels = ["gemini-backup"]).AnalyzeAsync(Analysis));
+        Assert.Equal(2, fake.Requests.Count);
+    }
+
+    [Fact]
+    public void ModelList_SkipsBlanksAndRepeats_AndDefaultsToAFreeBackup()
+    {
+        Assert.Equal(["gemini-4-hydrogen", "gemini-helium"], new GeminiOptions().FallbackModels.Prepend(new GeminiOptions().Model));
+        var engine = Engine(new FakeGemini(), o => o.FallbackModels = ["", "gemini-test", " gemini-b ", "gemini-b"]);
+        Assert.Equal(["gemini-test", "gemini-b"], engine.ModelsToTry());
     }
 
     [Fact]
@@ -211,7 +265,7 @@ public class GeminiEngineTests
 public class FallbackTests
 {
     private static FallbackPromptIntelligence Fallback(FakeGemini fake) => new(
-        new GeminiPromptIntelligence(fake, Options.Create(new GeminiOptions { ApiKey = "k", Model = "gemini-test" }),
+        new GeminiPromptIntelligence(fake, Options.Create(new GeminiOptions { ApiKey = "k", Model = "gemini-test", FallbackModels = [] }),
             NullLogger<GeminiPromptIntelligence>.Instance),
         new OfflinePromptIntelligence(),
         NullLogger<FallbackPromptIntelligence>.Instance);
@@ -230,6 +284,9 @@ public class FallbackTests
         var rewrite = await engine.RewriteAsync(new RewriteContext(
             "Write about our new app", new RefinementOptions(), analysis, [], [], [], null, false));
         Assert.Equal("offline-heuristic" + FallbackPromptIntelligence.FallbackSuffix, rewrite.Engine);
+        // The tip says why the rule-based engine answered, not that a key is missing.
+        Assert.Contains(rewrite.Suggestions, s => s.Suggestion == FallbackPromptIntelligence.FallbackNote);
+        Assert.DoesNotContain(rewrite.Suggestions, s => s.Suggestion.Contains("Configure a Gemini API key"));
     }
 
     [Fact]

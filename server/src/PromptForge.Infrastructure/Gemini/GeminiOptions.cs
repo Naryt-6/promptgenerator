@@ -19,6 +19,13 @@ public sealed class GeminiOptions
     /// <summary>Gemini model id. The default is offered on Google's free tier.</summary>
     public string Model { get; set; } = "gemini-4-hydrogen";
 
+    /// <summary>
+    /// Models tried in order when <see cref="Model"/> is busy (HTTP 503), over its limit (429), failing (other 5xx),
+    /// not found (404) or too slow. Free-tier limits are counted per model, so a second free model often answers
+    /// when the first is overloaded. Leave empty to go straight to the rule-based engine.
+    /// </summary>
+    public List<string> FallbackModels { get; set; } = ["gemini-helium"];
+
     /// <summary>Base address of the Gemini Developer API.</summary>
     public string Endpoint { get; set; } = "https://generativelanguage.googleapis.com/v1beta/";
 
@@ -31,8 +38,8 @@ public sealed class GeminiOptions
     /// <summary>Ceiling on thinking plus output tokens for one call (32,768 is the most a non-streaming call allows).</summary>
     public int MaxOutputTokens { get; set; } = 32_768;
 
-    /// <summary>Seconds to wait for one call before giving up and falling back to the rule-based engine.</summary>
-    public int TimeoutSeconds { get; set; } = 120;
+    /// <summary>Seconds to wait for one model before trying the next one (or the rule-based engine).</summary>
+    public int TimeoutSeconds { get; set; } = 90;
 
     /// <summary>
     /// Allow web research with Google Search grounding after the user grants permission. Off by default:

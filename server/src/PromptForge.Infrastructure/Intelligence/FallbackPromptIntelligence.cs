@@ -36,8 +36,20 @@ public sealed partial class FallbackPromptIntelligence(
             async ct => await primary.RewriteAsync(context, ct) is var r && string.IsNullOrEmpty(r.Engine)
                 ? r with { Engine = primary.EngineName }
                 : r,
-            async ct => (await fallback.RewriteAsync(context, ct)) with { Engine = fallback.EngineName + FallbackSuffix },
+            async ct => WithFallbackNote(await fallback.RewriteAsync(context, ct)) with { Engine = fallback.EngineName + FallbackSuffix },
             cancellationToken);
+
+    /// <summary>Text shown instead of the rule-based engine's "configure a key" tip, since a key is configured here.</summary>
+    internal const string FallbackNote =
+        "The AI engine was busy or unavailable for this request, so the rule-based engine answered. Start a new prompt in a few minutes for an AI-quality result.";
+
+    /// <summary>Replaces the rule-based engine's model-adaptation tip, which assumes no key is set, with the real reason.</summary>
+    private static PromptRewrite WithFallbackNote(PromptRewrite rewrite) => rewrite with
+    {
+        Suggestions = rewrite.Suggestions
+            .Select(s => s.Category == SuggestionCategory.ModelAdaptation ? s with { Suggestion = FallbackNote } : s)
+            .ToList(),
+    };
 
     private async Task<T> RunAsync<T>(
         string stage, Func<CancellationToken, Task<T>> first, Func<CancellationToken, Task<T>> second, CancellationToken ct)

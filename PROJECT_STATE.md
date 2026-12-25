@@ -56,7 +56,7 @@ See [docs/LIMITATIONS.md](docs/LIMITATIONS.md) for the full list. The most impor
 ## Next steps
 
 1. ~~Push to GitHub under Tyran Meyer's account~~ Done: https://github.com/Naryt-6/promptgenerator.
-2. ~~Go live~~ Done on 2026-12-25. Still to check: sign-in from the live site (Authorized domains), Google sign-in provider, one full refinement session.
+2. ~~Go live~~ Done on 2026-12-25. Google sign-in checked on the live site. Still to check: one full refinement session with Gemini.
 3. Run on real Android and iOS devices with Firebase. Check Google sign-in (SHA-1 and the iOS URL scheme).
 4. Run one live Gemini session and check structured output, the fallback message and refusal handling.
 5. Before store release:

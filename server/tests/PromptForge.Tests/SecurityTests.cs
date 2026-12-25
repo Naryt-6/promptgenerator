@@ -64,6 +64,18 @@ public class SecurityHeaderTests(ApiTests.Factory factory) : IClassFixture<ApiTe
         var none = SecurityHeaders.ContentSecurityPolicy(new FirebaseOptions());
         Assert.Contains("frame-src 'none'", none);
     }
+
+    [Theory]
+    [InlineData("demo-project", null, "demo-project.firebaseapp.com")]
+    [InlineData("demo-project", "", "demo-project.firebaseapp.com")] // appsettings.json ships AuthDomain as ""
+    [InlineData("demo-project", "  ", "demo-project.firebaseapp.com")]
+    [InlineData("demo-project", "login.example.com", "login.example.com")]
+    [InlineData("", "", null)]
+    public void AuthDomain_FallsBackWhenEmpty(string projectId, string? authDomain, string? expected)
+    {
+        var options = new FirebaseOptions { ProjectId = projectId, AuthDomain = authDomain };
+        Assert.Equal(expected, options.ResolvedAuthDomain);
+    }
 }
 
 /// <summary>The on-disk store used for fully offline installs.</summary>

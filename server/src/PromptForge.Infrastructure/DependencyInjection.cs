@@ -33,6 +33,16 @@ public sealed class FirebaseOptions
     /// <summary>Firebase Auth domain; defaults to {projectId}.firebaseapp.com.</summary>
     public string? AuthDomain { get; set; }
 
+    /// <summary>
+    /// The auth domain to use: <see cref="AuthDomain"/> when set, otherwise {projectId}.firebaseapp.com, or
+    /// null when Firebase is not configured. An empty setting counts as unset (appsettings.json ships one),
+    /// because the browser sign-in SDK rejects an empty domain with auth/auth-domain-config-required.
+    /// </summary>
+    public string? ResolvedAuthDomain =>
+        !string.IsNullOrWhiteSpace(AuthDomain) ? AuthDomain.Trim()
+        : string.IsNullOrWhiteSpace(ProjectId) ? null
+        : $"{ProjectId.Trim()}.firebaseapp.com";
+
     /// <summary>Firebase web app id, used by the browser sign-in page.</summary>
     public string? AppId { get; set; }
 

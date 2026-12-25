@@ -19,7 +19,7 @@
 
         <div id="auth"
              data-api-key="@Firebase.Value.WebApiKey"
-             data-auth-domain="@(Firebase.Value.AuthDomain ?? $"{Firebase.Value.ProjectId}.firebaseapp.com")"
+             data-auth-domain="@Firebase.Value.ResolvedAuthDomain"
              data-project-id="@Firebase.Value.ProjectId"
              data-app-id="@Firebase.Value.AppId"
              data-return-url="@SafeReturnUrl"

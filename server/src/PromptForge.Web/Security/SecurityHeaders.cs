@@ -18,9 +18,7 @@ public static class SecurityHeaders
     /// <summary>Builds the Content-Security-Policy value for the configured Firebase project.</summary>
     public static string ContentSecurityPolicy(FirebaseOptions firebase)
     {
-        var authDomain = string.IsNullOrWhiteSpace(firebase.AuthDomain)
-            ? string.IsNullOrWhiteSpace(firebase.ProjectId) ? null : $"{firebase.ProjectId}.firebaseapp.com"
-            : firebase.AuthDomain;
+        var authDomain = firebase.ResolvedAuthDomain;
 
         var frames = authDomain is null ? "'none'" : $"https://{authDomain} https://accounts.google.com";
 

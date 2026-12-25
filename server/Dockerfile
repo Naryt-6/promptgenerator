@@ -8,7 +8,9 @@ COPY src/PromptForge.Infrastructure/PromptForge.Infrastructure.csproj src/Prompt
 COPY src/PromptForge.Web/PromptForge.Web.csproj src/PromptForge.Web/
 RUN dotnet restore src/PromptForge.Web/PromptForge.Web.csproj
 COPY src/ src/
-RUN dotnet publish src/PromptForge.Web/PromptForge.Web.csproj -c Release -o /app --no-restore
+# No --no-restore: the restore above runs before the .razor files are copied, so the SDK skips the package that
+# ships _framework/blazor.web.js. Restoring again here (fast, packages are cached) picks it up.
+RUN dotnet publish src/PromptForge.Web/PromptForge.Web.csproj -c Release -o /app
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
 WORKDIR /app

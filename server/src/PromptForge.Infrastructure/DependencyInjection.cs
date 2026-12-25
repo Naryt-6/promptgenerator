@@ -82,8 +82,45 @@ public static class DependencyInjection
         {
             throw new InvalidOperationException(
                 "Firebase__ServiceAccountJson is not a valid service-account key. Paste the whole downloaded JSON file, " +
-                "from the first '{' to the last '}', with nothing added or cut off.");
+                "from the first '{' to the last '}', with nothing added or cut off. Hint: " + DescribeKeyProblem(json));
         }
+    }
+
+    /// <summary>
+    /// Says what looks wrong with a pasted key without revealing any of it: only its length and its shape
+    /// (first/last character class, curly quotes, missing fields) are reported.
+    /// </summary>
+    internal static string DescribeKeyProblem(string json)
+    {
+        var text = json.Trim();
+        var found = $"(found {text.Length} characters";
+        if (text.Contains('\u201C') || text.Contains('\u201D'))
+        {
+            return found + ") it contains curly quotes (\u201C \u201D) instead of straight quotes (\"). A phone keyboard " +
+                   "or notes app changed them; copy the file's text from a plain text viewer instead.";
+        }
+        if (!text.StartsWith('{'))
+        {
+            return found + ") it does not start with '{'. This box may hold a different value, such as an API key.";
+        }
+        if (!text.EndsWith('}'))
+        {
+            return found + ") it does not end with '}', so the end was probably cut off.";
+        }
+        if (!text.Contains("\"private_key\"", StringComparison.Ordinal) || !text.Contains("BEGIN PRIVATE KEY", StringComparison.Ordinal))
+        {
+            return found + ") it has no private key in it. Download a new JSON key and paste all of it.";
+        }
+        if (!text.Contains("\"client_email\"", StringComparison.Ordinal))
+        {
+            return found + ") it has no client_email field, so part of the file is missing.";
+        }
+        if (text.Length < 1500)
+        {
+            return found + ") a real key file is about 2,300 characters, so part of it is missing.";
+        }
+        return found + ") its shape looks right, so a character inside it was probably changed or lost while copying. " +
+               "Paste it again from the original file.";
     }
 
     /// <summary>

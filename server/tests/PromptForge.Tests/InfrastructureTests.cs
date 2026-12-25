@@ -190,5 +190,17 @@ public class FirestoreCredentialTests
         var ex = Assert.Throws<InvalidOperationException>(() => Build(json).GetRequiredService<Google.Cloud.Firestore.FirestoreDb>());
         Assert.Contains("Firebase__ServiceAccountJson", ex.Message);
         Assert.DoesNotContain("SECRET-PART", ex.ToString());
+        Assert.Contains("cut off", ex.Message);
+    }
+
+    [Theory]
+    [InlineData("AIzaSyExampleExampleExample", "does not start with '{'")]
+    [InlineData("{\u201Ctype\u201D: \u201Cservice_account\u201D}", "curly quotes")]
+    [InlineData("{\"type\":\"service_account\",\"client_email\":\"a@b\"}", "no private key")]
+    public void KeyProblems_AreDescribedByShapeOnly(string pasted, string expected)
+    {
+        var hint = DependencyInjection.DescribeKeyProblem(pasted);
+        Assert.Contains(expected, hint);
+        Assert.DoesNotContain("AIzaSy", hint);
     }
 }

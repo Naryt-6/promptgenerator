@@ -6,14 +6,14 @@ The living status of PromptForge. Update it whenever something below changes. Th
 |---|---|
 | Developer and owner | Tyran Meyer |
 | Status | **Live** at https://promptforge-04s8.onrender.com (Render free plan, Frankfurt; Firebase Spark). |
-| Last updated | 2026-12-25 |
+| Last updated | 2026-12-26 |
 
 ## Components
 
 | Component | State | Tests |
 |---|---|---|
 | Server: domain, workflow, confidence gate (`server/src/PromptForge.Core`) | Done | xUnit |
-| Server: Gemini engine with rule-based fallback, Firestore store (`PromptForge.Infrastructure`) | Done. Not yet run against the real Gemini API (needs a key). | Unit tests with a fake Gemini; end-to-end fallback test |
+| Server: Gemini engine with backup model and rule-based fallback, Firestore store (`PromptForge.Infrastructure`) | Done. Running live against the free Gemini API. | Unit tests with a fake Gemini; end-to-end fallback test |
 | Server: REST API, Blazor web app, auth, security headers (`PromptForge.Web`) | Done | End-to-end API and security tests |
 | Mobile app (`mobile/`) | Done. Online, auto-fallback and device-only modes. | 34 Flutter tests, including engine parity |
 | On-device engine (`mobile/lib/offline`) | Done. Identical scores to the server's offline engine. | 15 shared fixtures (`shared/engine-fixtures.json`) |
@@ -56,9 +56,9 @@ See [docs/LIMITATIONS.md](docs/LIMITATIONS.md) for the full list. The most impor
 ## Next steps
 
 1. ~~Push to GitHub under Tyran Meyer's account~~ Done: https://github.com/Naryt-6/promptgenerator.
-2. ~~Go live~~ Done on 2026-12-25. Google sign-in checked on the live site. Still to check: one full refinement session with Gemini.
+2. ~~Go live~~ Done on 2026-12-25. Google sign-in and a full refinement session with Gemini checked on the live site (2026-12-26).
 3. Run on real Android and iOS devices with Firebase. Check Google sign-in (SHA-1 and the iOS URL scheme).
-4. Run one live Gemini session and check structured output, the fallback message and refusal handling.
+4. ~~Run one live Gemini session~~ Done. Still worth checking: refusal handling with a prompt Gemini declines.
 5. Before store release:
    - account deletion;
    - privacy policy page;
